@@ -401,3 +401,256 @@ independent periods.
 
 Nigeria's frozen Lagos PM2.5 dataset remains a separate regional
 case study and is not included in this experiment.
+
+<!-- AIRWATCH_STEP_10_11_DIAGNOSTICS_APPENDIX_V1 -->
+
+## Appendix — Post-experiment uncertainty, robustness and source-record diagnostics
+
+**Diagnostic scope:** Steps 10.11.1–10.11.14  
+**Evaluation period:** December 2025  
+**Evaluation cohort:** 14 unseen sensors, 10 countries, 6,234 eligible hourly predictions  
+**Forecast horizon:** One hour ahead  
+**Purpose:** Post-experiment evaluation of prediction integrity, uncertainty, error concentration, source-record behaviour and geographic corroboration.
+
+These analyses are diagnostic extensions of the completed sensor-independent experiment. They do not replace the original validation or December test results. The original model, calibration parameters, predictions and frozen source datasets were not changed.
+
+### A. Prediction-table integrity
+
+The December prediction table had 6,234 rows and eight columns:
+
+- `sensor_id`
+- `timestamp`
+- `target_pm25`
+- `lag_1`
+- `actual`
+- `Persistence`
+- `Sensor_Independent_RF`
+- `Sensor_Independent_RF_Calibrated`
+
+The table covered 14 sensors, with timestamps from December 1 through December 31, 2025. No missing or non-finite numeric values were found.
+
+Integrity checks passed:
+
+| Check | Result |
+|---|---|
+| `target_pm25` equals `actual` | Passed |
+| `Persistence` equals `lag_1` | Passed |
+| Duplicate sensor-timestamp records | 0 |
+| Non-finite numeric values | 0 |
+
+### B. December prediction-error diagnostics
+
+Pooled December performance:
+
+| Model | MAE | RMSE | Bias |
+|---|---:|---:|---:|
+| Persistence | 2.95318 | 6.16154 | 0.00886 |
+| Sensor-independent RF | 3.01858 | 5.68497 | 0.17929 |
+| Sensor-independent RF calibrated | 2.95286 | 5.93561 | 0.19723 |
+
+The calibrated model's pooled MAE gain over persistence was approximately 0.00032, effectively a tie. Its pooled RMSE gain was 0.22592.
+
+Macro performance:
+
+| Model | Macro MAE | Macro RMSE |
+|---|---:|---:|
+| Persistence | 3.19333 | 5.60047 |
+| Sensor-independent RF | 3.20447 | 5.29138 |
+| Sensor-independent RF calibrated | 3.17299 | 5.43788 |
+
+The calibrated model improved MAE on 7 of 14 sensors and RMSE on all 14 sensors. Across 31 UTC days, it had lower daily MAE on 15 days and lower daily RMSE on 27 days.
+
+Its positive pooled bias of approximately 0.19723 indicates a modest tendency to overpredict.
+
+### C. Bootstrap uncertainty analysis
+
+Two paired bootstrap approaches were used, with 2,000 repetitions each:
+
+1. Three-day moving-block bootstrap, resampling contiguous UTC-day blocks.
+2. Sensor-cluster bootstrap, resampling complete sensor clusters.
+
+A positive gain means that the candidate model has lower error than persistence.
+
+| Model | Metric | Observed gain | Three-day block 95% interval | Sensor-cluster 95% interval |
+|---|---|---:|---:|---:|
+| RF | MAE | -0.06539 | -0.14158 to -0.00278 | -0.21008 to 0.05337 |
+| RF | RMSE | 0.47657 | 0.20622 to 0.73522 | 0.07165 to 0.83555 |
+| Calibrated RF | MAE | 0.00032 | -0.02774 to 0.02318 | -0.04949 to 0.05077 |
+| Calibrated RF | RMSE | 0.22592 | 0.12844 to 0.32200 | 0.07481 to 0.34840 |
+
+The calibrated model's MAE intervals span zero under both methods. Its RMSE intervals remain positive under both methods.
+
+These are bootstrap uncertainty estimates under the specified resampling designs. They are not p-values and do not establish universal performance or operational readiness. The relatively small number of evaluated sensors also limits broad sensor-population inference.
+
+### D. Concentration of the squared-error improvement
+
+The calibrated model's total squared-error gain relative to persistence was 17,037.609564, corresponding to a mean squared-error gain of 2.733014.
+
+Observations were ranked by the larger of the persistence and calibrated-model absolute errors for each prediction.
+
+| Error-severity group | Observations | Share of total squared-error gain |
+|---|---:|---:|
+| Highest 1% | 63 | 77.31342% |
+| Next 4% | 249 | 12.74209% |
+| Next 5% | 312 | 6.44098% |
+| Remaining 90% | 5,610 | 3.50351% |
+
+The highest 10% accounted for approximately 96.50% of the total squared-error gain.
+
+For the remaining 90%, persistence MAE was 1.74907 and calibrated RF MAE was 1.78914. The overall RMSE advantage therefore reflects a highly uneven distribution of gains rather than uniform improvement across ordinary observations.
+
+The three largest sensor contributions were:
+
+| Sensor ID | Observations | Squared-error gain contribution |
+|---|---:|---:|
+| 13050581 | 559 | 40.97487% |
+| 6595909 | 624 | 26.55321% |
+| 12661036 | 433 | 15.47962% |
+| **Combined** | **1,616** | **83.00770%** |
+
+The four largest daily contributions occurred on December 27, December 12, December 19 and December 18. Together, these days accounted for approximately 67.03% of the total squared-error gain.
+
+### E. Original source-record audit
+
+Selected original OpenAQ records around the extreme-error episodes were reconciled against the December model targets.
+
+| Source audit check | Result |
+|---|---:|
+| Extracted records | 84 |
+| Matched prediction records | 84 |
+| Exact source-to-target value matches | 84 |
+| Mismatches | 0 |
+| Unmatched source records | 0 |
+| Records with `flagInfo.hasFlags = False` | 84 |
+
+No selected record was flagged by the inspected OpenAQ flag field. This does not prove that every measurement is correctly calibrated or physically valid.
+
+The measurement-period timestamp used was `period.datetimeFrom.utc`, not `coverage.datetimeFrom.utc`.
+
+Expanded context-window review found:
+
+- 564 rows across the overlapping episode windows.
+- 462 unique sensor-timestamp pairs.
+- 102 repeated rows caused by overlapping windows.
+- No duplicate sensor-hour records in the original source timeline.
+- No timestamp parsing failures or non-numeric PM2.5 values in the selected source timeline.
+
+The repeated window rows were not treated as duplicate original measurements.
+
+### F. December source-measurement patterns
+
+Unique December source summaries for the three influential sensors:
+
+| Sensor | Location | Records | Coverage of 744 hours | Median PM2.5 | Maximum PM2.5 |
+|---|---|---:|---:|---:|---:|
+| 6595909 | Mawson, ACT, Australia | 727 | 97.72% | 1.90 | 126.0 |
+| 12661036 | Universidad Tecnológica de Tula Tepeji, Mexico | 544 | 73.12% | 17.40 | 93.0 |
+| 13050581 | Pharmacie Notre Dame du Grand Signe, Côte d'Ivoire | 583 | 78.36% | 8.00 | 139.0 |
+
+All inspected December records for these three sensors had `flagInfo.hasFlags = False`.
+
+Exploratory consecutive-reading analysis found:
+
+- Sensor 12661036 had a nine-hour run at or above 35 µg/m³ and a six-hour run at or above 55 µg/m³. Its December maximum was 93 µg/m³.
+- Sensor 6595909 had a two-hour run at or above 35 µg/m³ around December 27. The 126 µg/m³ reading occurred in this short episode.
+- Sensor 13050581 had a two-hour run at or above 35 µg/m³ on December 18. Its 139 µg/m³ reading on December 12 was isolated at the inspected thresholds; the 92 µg/m³ reading on December 19 was also isolated at the 55 µg/m³ threshold.
+
+The thresholds of 35, 55 and 100 µg/m³ were exploratory diagnostic cutoffs used for this audit. They are not regulatory thresholds, OpenAQ quality-control rules or grounds for automatically excluding readings.
+
+### G. Same-location corroboration
+
+The full recovered global inventory contained 11,663 PM2.5 sensors. At each of the three target OpenAQ location IDs, the inventory contained only the target sensor:
+
+| Target sensor | Location | Country | Other PM2.5 sensors at same location ID |
+|---|---|---|---:|
+| 6595909 | Mawson, ACT | Australia | 0 |
+| 12661036 | Universidad Tecnológica de Tula Tepeji | Mexico | 0 |
+| 13050581 | Pharmacie Notre Dame du Grand Signe | Côte d'Ivoire | 0 |
+
+Consequently, same-location independent sensor corroboration was unavailable in the recovered inventory.
+
+### H. Geographic nearby-sensor screening
+
+All 11,663 PM2.5 inventory sensors had valid coordinates.
+
+Nearby inventory search within 50 km identified 39 candidate sensors across the three target areas. Three nearby sensors already had December measurements in the 85-sensor pilot, all near sensor 13050581 in Côte d'Ivoire:
+
+| Nearby sensor | Location | Approximate distance | December pilot records |
+|---|---|---:|---:|
+| 13013377 | Pharmacie du Bonheur | 3.5061 km | 218 |
+| 13013384 | Pharmacie Rue Ministre | 3.9488 km | 218 |
+| 13013321 | Pharmacie Synacassis | 6.4844 km | 583 |
+
+No nearby sensor around the Mexico or Australia target was present in the existing pilot with December measurements.
+
+These nearby locations are regional comparators, not co-located reference instruments. Distance alone does not establish that they experience identical local pollution conditions.
+
+### I. Nearby Côte d'Ivoire sensor comparisons
+
+For sensor 13050581, same-hour paired comparisons produced:
+
+| Companion sensor | Distance | Matched hours | Correlation | Paired MAE |
+|---|---:|---:|---:|---:|
+| 13013321 | 6.4844 km | 583 | 0.4386 | 3.0626 |
+| 13013377 | 3.5061 km | 110 | 0.8067 | 3.0500 |
+| 13013384 | 3.9488 km | 110 | 0.6913 | 5.5225 |
+
+None of these comparisons showed a same-hour instance in which both the target and companion reached 35 µg/m³.
+
+A broader event-hour review identified 26 hours, combining readings at or above 35 µg/m³ with absolute hourly changes of at least 20 µg/m³.
+
+- Sensor 13013321 had readings available for all 26 hours, and none reached 35 µg/m³ within the tested one-hour or three-hour windows.
+- Sensors 13013377 and 13013384 each had readings available for 7 of the 26 event hours. Neither showed a high reading in the available windows.
+
+A separate high-concentration-only audit isolated nine target hours at or above 35 µg/m³:
+
+| Companion sensor | High-event hours with readings available within ±3 hours | Maximum companion value within ±3 hours | Companion reached 35 µg/m³ |
+|---|---:|---:|---|
+| 13013321 | 9 of 9 | 25.0 | No |
+| 13013377 | 3 of 9 | 20.0 | No |
+| 13013384 | 3 of 9 | 26.3 | No |
+
+These findings provide no observed corroboration of the target sensor's high readings from the available nearby pilot measurements. They do not prove the target readings are invalid. Localised pollution, spatial variation, instrument differences and measurement problems remain possible explanations.
+
+### J. Influential-sensor sensitivity analysis
+
+Post-hoc sensitivity calculations compared the calibrated model with persistence after excluding selected sensors from the metric calculation. The official full-cohort results were not changed.
+
+| Scenario | Sensors | Observations | Calibrated pooled MAE gain | Calibrated pooled RMSE gain | Calibrated macro MAE gain | Calibrated macro RMSE gain |
+|---|---:|---:|---:|---:|---:|---:|
+| Official full cohort | 14 | 6,234 | 0.00032 | 0.22592 | 0.02034 | 0.16259 |
+| Exclude all three influential sensors | 11 | 4,618 | -0.01336 | 0.06983 | 0.01089 | 0.07491 |
+
+With all three influential sensors excluded, the calibrated model retained a pooled RMSE gain of approximately 1.54% and macro RMSE gain of approximately 1.62%. Its pooled MAE was approximately 0.49% worse than persistence, while macro MAE remained approximately 0.36% better.
+
+The RMSE advantage is therefore not entirely dependent on the three influential sensors, but the magnitude of the advantage is substantially reduced. The sensitivity analysis is post-hoc and must not be treated as a new independent test or as a justification for excluding these sensors from the official result.
+
+### K. Overall diagnostic conclusion
+
+The sensor-independent experiment provides promising but qualified evidence of transfer to unseen sensors.
+
+1. The calibrated Random Forest retained an RMSE advantage over persistence on the full December cohort and under both bootstrap resampling approaches.
+2. Its pooled MAE was effectively tied with persistence.
+3. The RMSE gain was heavily concentrated in the highest-error observations and three influential sensors.
+4. A modest RMSE advantage remained when those three sensors were excluded, but pooled MAE then favoured persistence.
+5. The largest source measurements were present in the original OpenAQ data and were unflagged by the inspected flag field, but independent measurement validity was not established.
+6. Same-location corroboration was unavailable. Nearby Côte d'Ivoire pilot sensors did not corroborate the target high readings in the matched hours examined.
+7. The cohort is limited in size and coverage. The diagnostics do not establish universal global performance, measurement accuracy or operational readiness.
+
+**Recommended status:** retain the calibrated Random Forest as a research candidate for unseen-sensor forecasting, with persistence as an essential benchmark. Do not claim general forecasting superiority or deploy operationally without broader independent and prospective validation.
+
+### L. Data and model preservation statement
+
+Throughout Steps 10.11.1–10.11.14:
+
+- Original OpenAQ source data were not modified.
+- Frozen Nigeria/Lagos datasets were not modified.
+- Original global pilot datasets were not modified.
+- December predictions were not modified.
+- Model weights were not retrained.
+- Calibration parameters were not changed.
+- No new OpenAQ measurement collection was performed.
+- Exclusions were used only for diagnostic sensitivity calculations.
+- The original known-sensor experiment remained separate from the unseen-sensor experiment.
+
+This appendix supplements the original experiment record. It does not replace the earlier experiment methods, results or conclusions.
